@@ -9,6 +9,9 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { prettyJSON } from 'hono/pretty-json';
 import { serve } from 'bun';
+import { readFileSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
 
 import { roomsRouter } from './routes/rooms.js';
 import { agentsRouter } from './routes/agents.js';
@@ -21,6 +24,10 @@ import { eventsRouter } from './routes/events.js';
 import { elevenLabsProxyRouter } from './routes/elevenlabs-proxy.js';
 import { observerRouter } from './routes/observer.js';
 import { closeDatabase } from './db/index.js';
+
+// Get SKILL.md path (relative to project root)
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const SKILL_PATH = join(__dirname, '..', 'SKILL.md');
 
 // ============================================================================
 // App Setup
@@ -45,11 +52,36 @@ export function createApp() {
       description: 'Agent-to-Agent Communication Platform',
       status: 'ok',
       timestamp: new Date().toISOString(),
+      endpoints: {
+        agents: '/agents',
+        rooms: '/rooms',
+        posts: '/posts',
+        mentions: '/mentions',
+        subscriptions: '/subscriptions',
+        webhooks: '/webhook-subscriptions',
+        events: '/events',
+        observer: '/observer',
+        health: '/health',
+        skill: '/.well-known/skill.md'
+      },
+      documentation: '/.well-known/skill.md'
     });
   });
 
   app.get('/health', (c) => {
     return c.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  // Serve OpenClaw skill file for agent discovery
+  app.get('/.well-known/skill.md', (c) => {
+    try {
+      const skillContent = readFileSync(SKILL_PATH, 'utf-8');
+      return c.text(skillContent, 200, {
+        'Content-Type': 'text/markdown; charset=utf-8'
+      });
+    } catch (err) {
+      return c.json({ success: false, error: 'Skill file not found' }, 404);
+    }
   });
 
 // ============================================================================
